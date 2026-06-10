@@ -105,7 +105,7 @@ function App() {
   }
 
   if (loading) {
-    return <div className="min-h-screen flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-violet-600" /></div>
+    return <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: '#FBE9DB' }}><Loader2 className="w-8 h-8 animate-spin text-black" /></div>
   }
 
   if (view === 'auth') return <AuthView mode={authMode} setMode={setAuthMode} onAuth={(u, token) => { localStorage.setItem('dg_token', token); setUser(u); setView(u.role === 'admin' ? 'admin' : 'dashboard') }} onBack={() => setView('landing')} />
@@ -448,52 +448,53 @@ function AuthView({ mode, setMode, onAuth, onBack }) {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-violet-50 via-white to-fuchsia-50 p-6">
+    <div className="min-h-screen flex items-center justify-center p-6" style={{ backgroundColor: '#FBE9DB' }}>
       <div className="w-full max-w-md">
         <div onClick={onBack} className="flex items-center gap-2 mb-8 cursor-pointer">
-          <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-violet-600 to-fuchsia-600 flex items-center justify-center">
+          <div className="w-9 h-9 rounded-xl bg-black flex items-center justify-center">
             <Sparkles className="w-5 h-5 text-white" />
           </div>
-          <span className="font-bold text-xl">DesignGit</span>
+          <span className="font-bold text-xl text-black">DesignGit</span>
         </div>
-        <Card className="border-slate-200 shadow-xl">
-          <CardHeader>
-            <CardTitle className="text-2xl">{mode === 'signup' ? 'Create your account' : 'Welcome back'}</CardTitle>
-            <CardDescription>{mode === 'signup' ? 'Start your subscription in seconds.' : 'Login to your dashboard.'}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={submit} className="space-y-4">
-              {mode === 'signup' && (
-                <div className="space-y-2">
-                  <Label>Full name</Label>
-                  <Input value={name} onChange={e => setName(e.target.value)} placeholder="Jane Doe" required />
-                </div>
-              )}
-              <div className="space-y-2">
-                <Label>Email</Label>
-                <Input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@company.com" required />
+        <div className="bg-white rounded-3xl p-8 border border-black/5 shadow-sm">
+          <h1 className="text-3xl font-extrabold tracking-tight text-black">
+            {mode === 'signup' ? 'Create your account' : 'Welcome back'}
+          </h1>
+          <p className="text-black/60 mt-2 mb-6">{mode === 'signup' ? 'Start your subscription in seconds.' : 'Login to your dashboard.'}</p>
+
+          <form onSubmit={submit} className="space-y-4">
+            {mode === 'signup' && (
+              <div className="space-y-1.5">
+                <Label className="text-black font-medium">Full name</Label>
+                <Input value={name} onChange={e => setName(e.target.value)} placeholder="Jane Doe" required className="rounded-xl h-11 border-black/10 focus-visible:ring-yellow-300" />
               </div>
-              <div className="space-y-2">
-                <Label>Password</Label>
-                <Input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" required />
-              </div>
-              <Button type="submit" disabled={loading} className="w-full bg-violet-600 hover:bg-violet-700">
-                {loading ? <Loader2 className="w-4 h-4 animate-spin"/> : (mode === 'signup' ? 'Create account' : 'Login')}
-              </Button>
-            </form>
-            <div className="text-center text-sm text-slate-600 mt-4">
-              {mode === 'signup' ? 'Already have an account? ' : "Don't have an account? "}
-              <button onClick={() => setMode(mode === 'signup' ? 'login' : 'signup')} className="text-violet-600 font-medium hover:underline">
-                {mode === 'signup' ? 'Login' : 'Sign up'}
-              </button>
+            )}
+            <div className="space-y-1.5">
+              <Label className="text-black font-medium">Email</Label>
+              <Input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@company.com" required className="rounded-xl h-11 border-black/10 focus-visible:ring-yellow-300" />
             </div>
-            <div className="mt-6 p-3 bg-slate-50 rounded-lg text-xs text-slate-600 border border-slate-200">
-              <div className="font-semibold mb-1">Try the admin panel:</div>
-              <div>Email: <span className="font-mono">admin@designgit.com</span></div>
-              <div>Password: <span className="font-mono">admin123</span></div>
+            <div className="space-y-1.5">
+              <Label className="text-black font-medium">Password</Label>
+              <Input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" required className="rounded-xl h-11 border-black/10 focus-visible:ring-yellow-300" />
             </div>
-          </CardContent>
-        </Card>
+            <button type="submit" disabled={loading} className="w-full inline-flex items-center justify-center gap-2 bg-black hover:bg-neutral-800 text-white rounded-full h-12 font-semibold transition disabled:opacity-60">
+              {loading ? <Loader2 className="w-4 h-4 animate-spin"/> : (<>
+                {mode === 'signup' ? 'Create account' : 'Login'} <Smile className="w-4 h-4"/>
+              </>)}
+            </button>
+          </form>
+          <div className="text-center text-sm text-black/70 mt-5">
+            {mode === 'signup' ? 'Already have an account? ' : "Don't have an account? "}
+            <button onClick={() => setMode(mode === 'signup' ? 'login' : 'signup')} className="text-black font-bold underline underline-offset-4 decoration-yellow-400 decoration-4">
+              {mode === 'signup' ? 'Login' : 'Sign up'}
+            </button>
+          </div>
+          <div className="mt-6 p-4 bg-yellow-50 rounded-2xl text-xs text-black/70 border border-yellow-200">
+            <div className="font-bold text-black mb-1 flex items-center gap-1.5"><Star className="w-3.5 h-3.5 fill-yellow-400 text-yellow-400"/> Try the admin panel:</div>
+            <div>Email: <span className="font-mono font-semibold">admin@designgit.com</span></div>
+            <div>Password: <span className="font-mono font-semibold">admin123</span></div>
+          </div>
+        </div>
       </div>
     </div>
   )
@@ -558,34 +559,53 @@ function ClientDashboard({ user, setUser, onLogout }) {
 
   if (!user.plan || user.status === 'cancelled') {
     return (
-      <div className="min-h-screen bg-slate-50">
+      <div className="min-h-screen" style={{ backgroundColor: '#FBE9DB' }}>
         <DashHeader user={user} onLogout={onLogout} />
         <div className="container mx-auto px-6 py-12">
-          <div className="max-w-3xl mx-auto text-center mb-10">
-            <h1 className="text-3xl font-bold mb-2">Choose your plan</h1>
-            <p className="text-slate-600">Pick a plan to start submitting requests. You can change or pause anytime.</p>
+          <div className="max-w-3xl mx-auto text-center mb-12">
+            <div className="text-sm tracking-widest font-bold text-black/50 mb-3">CHOOSE A PLAN</div>
+            <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-black mb-4">
+              Pick your plan to get started
+            </h1>
+            <p className="text-black/60 text-lg">Submit unlimited requests. Pause or cancel anytime.</p>
           </div>
           <div className="grid md:grid-cols-3 gap-6 max-w-5xl mx-auto">
             {PLANS.map(p => {
               const Icon = p.icon
+              const isPopular = p.popular
               return (
-                <Card key={p.id} className={p.popular ? 'border-violet-500 border-2' : ''}>
-                  <CardHeader>
-                    <div className={"w-12 h-12 rounded-xl bg-gradient-to-br " + p.color + " flex items-center justify-center mb-2"}>
-                      <Icon className="w-6 h-6 text-white"/>
+                <div key={p.id} className={"relative rounded-3xl p-8 " + (isPopular ? 'bg-black text-white scale-[1.02] shadow-2xl' : 'bg-white text-black border border-black/5')}>
+                  {isPopular && (
+                    <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-yellow-300 text-black text-xs font-bold px-3 py-1 rounded-full">
+                      MOST POPULAR
                     </div>
-                    <CardTitle>{p.name}</CardTitle>
-                    <div><span className="text-3xl font-bold">{fmtINR(p.price)}</span><span className="text-slate-500">/mo</span></div>
-                  </CardHeader>
-                  <CardContent>
-                    <ul className="space-y-2 text-sm">
-                      {p.features.map(f => <li key={f} className="flex items-start gap-2"><CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0 mt-0.5"/>{f}</li>)}
-                    </ul>
-                  </CardContent>
-                  <CardFooter>
-                    <Button onClick={() => subscribe(p.id)} className={'w-full ' + (p.popular ? 'bg-violet-600 hover:bg-violet-700' : '')} variant={p.popular ? 'default' : 'outline'}>Subscribe</Button>
-                  </CardFooter>
-                </Card>
+                  )}
+                  <div className={"w-12 h-12 rounded-2xl flex items-center justify-center mb-6 " + (isPopular ? 'bg-white/10' : 'bg-black')}>
+                    <Icon className="w-6 h-6 text-white"/>
+                  </div>
+                  <div className={"text-xs font-bold tracking-widest mb-2 " + (isPopular ? 'text-white/60' : 'text-black/50')}>
+                    PAUSE OR CANCEL ANYTIME
+                  </div>
+                  <div className="text-2xl font-extrabold tracking-tight mb-1">{p.name}</div>
+                  <div className="flex items-baseline gap-1 mb-1 mt-4">
+                    <span className="text-5xl font-extrabold tracking-tight">{fmtINR(p.price)}</span>
+                  </div>
+                  <div className={"text-sm mb-6 " + (isPopular ? 'text-white/60' : 'text-black/50')}>/month</div>
+                  <ul className="space-y-3 mb-8">
+                    {p.features.map(f => (
+                      <li key={f} className="flex items-start gap-2 text-sm">
+                        <CheckCircle2 className={"w-5 h-5 shrink-0 mt-0.5 " + (isPopular ? 'text-yellow-300' : 'text-black')}/>
+                        <span>{f}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <button
+                    onClick={() => subscribe(p.id)}
+                    className={"group w-full inline-flex items-center justify-center gap-2 rounded-full py-3.5 font-semibold transition " + (isPopular ? 'bg-yellow-300 hover:bg-yellow-200 text-black' : 'bg-black hover:bg-neutral-800 text-white')}
+                  >
+                    <Smile className="w-4 h-4"/> Subscribe
+                  </button>
+                </div>
               )
             })}
           </div>
@@ -599,94 +619,105 @@ function ClientDashboard({ user, setUser, onLogout }) {
   const completedCount = requests.filter(r => r.status === 'completed').length
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen" style={{ backgroundColor: '#FBE9DB' }}>
       <DashHeader user={user} onLogout={onLogout} />
       <div className="container mx-auto px-6 py-8">
         {/* Overview cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-          <Card>
-            <CardContent className="pt-6">
-              <div className="text-sm text-slate-500">Current plan</div>
-              <div className="text-2xl font-bold capitalize mt-1">{user.plan}</div>
-              <Badge className={"mt-2 " + (user.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700')}>{user.status}</Badge>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-6">
-              <div className="text-sm text-slate-500">Active tasks</div>
-              <div className="text-2xl font-bold mt-1">{activeCount} <span className="text-base text-slate-400 font-normal">/ {planInfo?.activeTasks}</span></div>
-              <div className="text-xs text-slate-500 mt-2">Queue auto-fills</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-6">
-              <div className="text-sm text-slate-500">In queue</div>
-              <div className="text-2xl font-bold mt-1">{queueCount}</div>
-              <div className="text-xs text-slate-500 mt-2">Waiting to start</div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-6">
-              <div className="text-sm text-slate-500">Completed</div>
-              <div className="text-2xl font-bold mt-1">{completedCount}</div>
-              <div className="text-xs text-slate-500 mt-2">All time</div>
-            </CardContent>
-          </Card>
+          <div className="bg-white rounded-3xl p-5 border border-black/5">
+            <div className="text-xs font-bold tracking-widest text-black/50 uppercase">Current plan</div>
+            <div className="text-2xl font-extrabold capitalize mt-2 text-black">{user.plan}</div>
+            <div className="mt-2">
+              <span className={"inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full " + (user.status === 'active' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700')}>
+                <span className={"w-1.5 h-1.5 rounded-full " + (user.status === 'active' ? 'bg-emerald-600' : 'bg-amber-600')}/>
+                {user.status}
+              </span>
+            </div>
+          </div>
+          <div className="bg-white rounded-3xl p-5 border border-black/5">
+            <div className="text-xs font-bold tracking-widest text-black/50 uppercase">Active tasks</div>
+            <div className="text-2xl font-extrabold mt-2 text-black">{activeCount}<span className="text-base text-black/30 font-bold"> / {planInfo?.activeTasks}</span></div>
+            <div className="text-xs text-black/50 mt-2">Queue auto-fills</div>
+          </div>
+          <div className="bg-white rounded-3xl p-5 border border-black/5">
+            <div className="text-xs font-bold tracking-widest text-black/50 uppercase">In queue</div>
+            <div className="text-2xl font-extrabold mt-2 text-black">{queueCount}</div>
+            <div className="text-xs text-black/50 mt-2">Waiting to start</div>
+          </div>
+          <div className="bg-black text-white rounded-3xl p-5 relative overflow-hidden">
+            <div className="absolute -right-4 -top-4 w-20 h-20 rounded-full bg-yellow-300/20"/>
+            <div className="text-xs font-bold tracking-widest text-white/60 uppercase relative">Completed</div>
+            <div className="text-2xl font-extrabold mt-2 relative">{completedCount}</div>
+            <div className="text-xs text-white/60 mt-2 relative">All time 🎉</div>
+          </div>
         </div>
 
         {/* Actions bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div>
-            <h1 className="text-2xl font-bold">Your request board</h1>
-            <p className="text-slate-600 text-sm">Submit unlimited requests — we work on {planInfo?.activeTasks} at a time.</p>
+            <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-black">Your request board</h1>
+            <p className="text-black/60 text-base mt-1">Submit unlimited requests — we work on <strong>{planInfo?.activeTasks}</strong> at a time.</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex gap-2 flex-wrap">
             {user.status === 'active' ? (
-              <Button variant="outline" onClick={pauseSub}><Pause className="w-4 h-4 mr-2"/>Pause</Button>
+              <button onClick={pauseSub} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white hover:bg-neutral-100 text-black font-semibold text-sm border border-black/10 transition">
+                <Pause className="w-4 h-4"/> Pause
+              </button>
             ) : user.status === 'paused' ? (
-              <Button variant="outline" onClick={resumeSub}><Play className="w-4 h-4 mr-2"/>Resume ({user.pauseRemainingDays}d left)</Button>
+              <button onClick={resumeSub} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-yellow-300 hover:bg-yellow-200 text-black font-semibold text-sm transition">
+                <Play className="w-4 h-4"/> Resume ({user.pauseRemainingDays}d left)
+              </button>
             ) : null}
-            <Button onClick={() => setNewOpen(true)} disabled={user.status !== 'active'} className="bg-violet-600 hover:bg-violet-700"><Plus className="w-4 h-4 mr-2"/>New request</Button>
+            <button
+              onClick={() => setNewOpen(true)}
+              disabled={user.status !== 'active'}
+              className="group inline-flex items-center gap-2 bg-black hover:bg-neutral-800 text-white pl-5 pr-2 py-2 rounded-full text-sm font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              New request
+              <span className="inline-flex items-center gap-1 bg-white text-black rounded-full pl-2.5 pr-3 py-1.5 font-bold">
+                <Plus className="w-3.5 h-3.5"/>
+              </span>
+            </button>
           </div>
         </div>
 
         {user.status === 'paused' && (
-          <Card className="bg-amber-50 border-amber-200 mb-6">
-            <CardContent className="pt-4 pb-4">
-              <div className="flex items-center gap-2 text-amber-800">
-                <Pause className="w-4 h-4"/>
-                <span className="font-medium">Your subscription is paused.</span>
-                <span>You have <strong>{user.pauseRemainingDays} days</strong> remaining when you resume.</span>
-              </div>
-            </CardContent>
-          </Card>
+          <div className="bg-yellow-100 border border-yellow-300 rounded-3xl p-5 mb-6 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-full bg-black flex items-center justify-center shrink-0"><Pause className="w-5 h-5 text-yellow-300"/></div>
+            <div className="text-black">
+              <span className="font-bold">Your subscription is paused.</span>{' '}
+              <span>You have <strong>{user.pauseRemainingDays} days</strong> remaining when you resume.</span>
+            </div>
+          </div>
         )}
 
         {/* Kanban */}
         {loading ? (
-          <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-violet-600"/></div>
+          <div className="flex justify-center py-20"><Loader2 className="w-8 h-8 animate-spin text-black"/></div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             {[
-              { key: 'queue', title: 'Queue', icon: Inbox },
-              { key: 'in_progress', title: 'In Progress', icon: Loader2 },
-              { key: 'delivered', title: 'Delivered', icon: FileCheck2 },
-              { key: 'completed', title: 'Completed', icon: CheckCircle2 },
+              { key: 'queue', title: 'Queue', icon: Inbox, bg: 'bg-white' },
+              { key: 'in_progress', title: 'In Progress', icon: Zap, bg: 'bg-yellow-100' },
+              { key: 'delivered', title: 'Delivered', icon: FileCheck2, bg: 'bg-white' },
+              { key: 'completed', title: 'Completed', icon: CheckCircle2, bg: 'bg-white' },
             ].map(col => {
               const Icon = col.icon
               const items = grouped[col.key] || []
               return (
-                <div key={col.key} className="bg-slate-100/70 rounded-xl p-3 min-h-[400px]">
-                  <div className="flex items-center justify-between mb-3 px-2">
+                <div key={col.key} className={"rounded-3xl p-4 min-h-[440px] border border-black/5 " + col.bg}>
+                  <div className="flex items-center justify-between mb-4 px-1">
                     <div className="flex items-center gap-2">
-                      <Icon className="w-4 h-4 text-slate-600"/>
-                      <span className="font-semibold text-sm">{col.title}</span>
+                      <div className="w-7 h-7 rounded-lg bg-black flex items-center justify-center">
+                        <Icon className="w-3.5 h-3.5 text-white"/>
+                      </div>
+                      <span className="font-extrabold text-sm text-black">{col.title}</span>
                     </div>
-                    <Badge variant="secondary" className="bg-white">{items.length}</Badge>
+                    <span className="text-xs font-bold bg-black text-white rounded-full px-2 py-0.5">{items.length}</span>
                   </div>
                   <div className="space-y-3">
                     {items.map(r => <RequestCard key={r._id} req={r} onClick={() => setDetailReq(r)} />)}
-                    {items.length === 0 && <div className="text-center text-xs text-slate-400 py-8">No tasks</div>}
+                    {items.length === 0 && <div className="text-center text-xs text-black/30 py-10 font-medium">No tasks</div>}
                   </div>
                 </div>
               )
@@ -703,21 +734,26 @@ function ClientDashboard({ user, setUser, onLogout }) {
 
 function DashHeader({ user, onLogout }) {
   return (
-    <header className="bg-white border-b border-slate-200">
-      <div className="container mx-auto px-6 py-3 flex items-center justify-between">
+    <header className="border-b border-black/5" style={{ backgroundColor: 'rgba(251, 233, 219, 0.85)' }}>
+      <div className="container mx-auto px-6 py-4 flex items-center justify-between backdrop-blur-md">
         <div className="flex items-center gap-2">
-          <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-violet-600 to-fuchsia-600 flex items-center justify-center">
-            <Sparkles className="w-4 h-4 text-white" />
+          <div className="w-9 h-9 rounded-xl bg-black flex items-center justify-center">
+            <Sparkles className="w-5 h-5 text-white" />
           </div>
-          <span className="font-bold tracking-tight">DesignGit</span>
-          {user.role === 'admin' && <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100 ml-2">Admin</Badge>}
+          <span className="font-bold tracking-tight text-black text-lg">DesignGit</span>
+          {user.role === 'admin' && <span className="ml-2 inline-flex items-center text-xs font-bold bg-yellow-300 text-black px-2.5 py-1 rounded-full">ADMIN</span>}
         </div>
         <div className="flex items-center gap-3">
           <div className="text-right hidden sm:block">
-            <div className="text-sm font-medium">{user.name}</div>
-            <div className="text-xs text-slate-500">{user.email}</div>
+            <div className="text-sm font-bold text-black">{user.name}</div>
+            <div className="text-xs text-black/50">{user.email}</div>
           </div>
-          <Button variant="ghost" size="sm" onClick={onLogout}><LogOut className="w-4 h-4"/></Button>
+          <div className="w-9 h-9 rounded-full bg-black text-white flex items-center justify-center font-bold text-sm">
+            {user.name?.[0]?.toUpperCase()}
+          </div>
+          <button onClick={onLogout} className="inline-flex items-center justify-center w-9 h-9 rounded-full bg-white hover:bg-neutral-100 border border-black/10 transition">
+            <LogOut className="w-4 h-4 text-black"/>
+          </button>
         </div>
       </div>
     </header>
@@ -728,19 +764,19 @@ function RequestCard({ req, onClick }) {
   const cat = CATEGORIES.find(c => c.id === req.category)
   const CatIcon = cat?.icon || Layers
   return (
-    <div onClick={onClick} className="bg-white rounded-lg p-3 border border-slate-200 hover:border-violet-300 hover:shadow-md transition-all cursor-pointer">
+    <div onClick={onClick} className="bg-white rounded-2xl p-4 border border-black/5 hover:border-black/20 hover:shadow-md transition-all cursor-pointer">
       <div className="flex items-start justify-between mb-2 gap-2">
-        <div className="font-medium text-sm leading-tight line-clamp-2">{req.title}</div>
-        {req.priority === 'high' && <Badge variant="destructive" className="text-[10px] h-5 shrink-0">High</Badge>}
+        <div className="font-bold text-sm leading-tight line-clamp-2 text-black">{req.title}</div>
+        {req.priority === 'high' && <span className="text-[10px] font-bold bg-black text-yellow-300 px-2 py-0.5 rounded-full shrink-0">HIGH</span>}
       </div>
-      <p className="text-xs text-slate-500 line-clamp-2 mb-3">{req.description}</p>
+      <p className="text-xs text-black/60 line-clamp-2 mb-3">{req.description}</p>
       <div className="flex items-center justify-between text-xs">
-        <div className="flex items-center gap-1 text-slate-500">
+        <div className="inline-flex items-center gap-1 bg-neutral-100 text-black/70 rounded-full px-2 py-1 font-medium">
           <CatIcon className="w-3 h-3"/>
           <span className="capitalize">{req.category}</span>
         </div>
         {req.comments?.length > 0 && (
-          <div className="flex items-center gap-1 text-slate-500">
+          <div className="flex items-center gap-1 text-black/50 font-medium">
             <MessageSquare className="w-3 h-3"/>
             <span>{req.comments.length}</span>
           </div>
@@ -807,8 +843,10 @@ function NewRequestDialog({ open, onClose, onCreated }) {
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button onClick={submit} disabled={loading} className="bg-violet-600 hover:bg-violet-700">{loading ? <Loader2 className="w-4 h-4 animate-spin"/> : 'Submit request'}</Button>
+          <Button variant="outline" onClick={onClose} className="rounded-full">Cancel</Button>
+          <button onClick={submit} disabled={loading} className="inline-flex items-center justify-center gap-2 bg-black hover:bg-neutral-800 text-white rounded-full px-6 h-10 font-semibold transition disabled:opacity-60">
+            {loading ? <Loader2 className="w-4 h-4 animate-spin"/> : (<>Submit request <Smile className="w-4 h-4"/></>)}
+          </button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -957,7 +995,7 @@ function RequestDetailDialog({ req, user, onClose, onChange }) {
             </div>
             <div className="flex gap-2 mt-3">
               <Input value={comment} onChange={e => setComment(e.target.value)} placeholder="Add a comment…" onKeyDown={e => { if (e.key === 'Enter') sendComment() }} />
-              <Button onClick={sendComment} className="bg-violet-600 hover:bg-violet-700"><Send className="w-4 h-4"/></Button>
+              <Button onClick={sendComment} className="bg-black hover:bg-neutral-800 rounded-full"><Send className="w-4 h-4"/></Button>
             </div>
           </div>
         </div>
@@ -982,64 +1020,81 @@ function AdminDashboard({ user, onLogout }) {
 
   useEffect(() => { refresh() }, [])
 
-  if (loading) return <div className="min-h-screen flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-violet-600"/></div>
+  if (loading) return <div className="min-h-screen flex items-center justify-center" style={{ backgroundColor: '#FBE9DB' }}><Loader2 className="w-8 h-8 animate-spin text-black"/></div>
+
+  const statCards = [
+    { label: 'MRR', value: fmtINR(stats.mrr), accent: true, sub: 'Monthly recurring revenue' },
+    { label: 'ARR', value: fmtINR(stats.arr), sub: 'Annualized run-rate' },
+    { label: 'Active subs', value: stats.activeSubscribers, sub: 'of ' + stats.totalClients + ' clients' },
+    { label: 'Total requests', value: stats.totalRequests, sub: 'All-time submissions' },
+  ]
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen" style={{ backgroundColor: '#FBE9DB' }}>
       <DashHeader user={user} onLogout={onLogout} />
       <div className="container mx-auto px-6 py-8">
-        <h1 className="text-2xl font-bold mb-6">Admin dashboard</h1>
+        <div className="mb-8">
+          <div className="text-sm tracking-widest font-bold text-black/50 mb-2">CONTROL CENTER</div>
+          <h1 className="text-4xl md:text-5xl font-extrabold tracking-tight text-black">Admin dashboard</h1>
+        </div>
 
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-          <Card><CardContent className="pt-6"><div className="text-sm text-slate-500">MRR</div><div className="text-2xl font-bold mt-1">{fmtINR(stats.mrr)}</div></CardContent></Card>
-          <Card><CardContent className="pt-6"><div className="text-sm text-slate-500">ARR</div><div className="text-2xl font-bold mt-1">{fmtINR(stats.arr)}</div></CardContent></Card>
-          <Card><CardContent className="pt-6"><div className="text-sm text-slate-500">Active subs</div><div className="text-2xl font-bold mt-1">{stats.activeSubscribers}</div><div className="text-xs text-slate-500 mt-1">of {stats.totalClients} clients</div></CardContent></Card>
-          <Card><CardContent className="pt-6"><div className="text-sm text-slate-500">Total requests</div><div className="text-2xl font-bold mt-1">{stats.totalRequests}</div></CardContent></Card>
+          {statCards.map((s, i) => (
+            <div key={i} className={"rounded-3xl p-5 border " + (s.accent ? 'bg-black text-white border-black relative overflow-hidden' : 'bg-white text-black border-black/5')}>
+              {s.accent && <div className="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-yellow-300/20"/>}
+              <div className={"text-xs font-bold tracking-widest uppercase relative " + (s.accent ? 'text-white/60' : 'text-black/50')}>{s.label}</div>
+              <div className="text-2xl md:text-3xl font-extrabold mt-2 relative">{s.value}</div>
+              <div className={"text-xs mt-2 relative " + (s.accent ? 'text-white/60' : 'text-black/50')}>{s.sub}</div>
+            </div>
+          ))}
         </div>
 
         <Tabs defaultValue="requests">
-          <TabsList>
-            <TabsTrigger value="requests">All requests</TabsTrigger>
-            <TabsTrigger value="breakdown">Status breakdown</TabsTrigger>
+          <TabsList className="bg-white rounded-full p-1 border border-black/5 h-auto">
+            <TabsTrigger value="requests" className="rounded-full px-5 py-2 data-[state=active]:bg-black data-[state=active]:text-white font-semibold">All requests</TabsTrigger>
+            <TabsTrigger value="breakdown" className="rounded-full px-5 py-2 data-[state=active]:bg-black data-[state=active]:text-white font-semibold">Status breakdown</TabsTrigger>
           </TabsList>
-          <TabsContent value="requests" className="mt-4">
-            <Card>
-              <CardContent className="p-0">
-                <div className="divide-y divide-slate-200">
-                  {allReqs.length === 0 && <div className="p-8 text-center text-slate-500">No requests yet</div>}
-                  {allReqs.map(r => {
-                    const meta = STATUS_META[r.status] || STATUS_META.queue
-                    return (
-                      <div key={r._id} onClick={() => setDetailReq(r)} className="p-4 hover:bg-slate-50 cursor-pointer flex items-center justify-between gap-4">
-                        <div className="flex-1 min-w-0">
-                          <div className="font-medium">{r.title}</div>
-                          <div className="text-xs text-slate-500 mt-1 flex items-center gap-2 flex-wrap">
-                            <Users className="w-3 h-3"/> {r.client?.name || 'Unknown'} ·
-                            <span className="capitalize">{r.category}</span> ·
+          <TabsContent value="requests" className="mt-5">
+            <div className="bg-white rounded-3xl border border-black/5 overflow-hidden">
+              <div className="divide-y divide-black/5">
+                {allReqs.length === 0 && <div className="p-12 text-center text-black/40 font-medium">No requests yet</div>}
+                {allReqs.map(r => {
+                  const meta = STATUS_META[r.status] || STATUS_META.queue
+                  return (
+                    <div key={r._id} onClick={() => setDetailReq(r)} className="p-5 hover:bg-neutral-50 cursor-pointer flex items-center justify-between gap-4 transition">
+                      <div className="flex-1 min-w-0 flex items-center gap-4">
+                        <div className="w-10 h-10 rounded-full bg-black text-white flex items-center justify-center font-bold text-sm shrink-0">
+                          {r.client?.name?.[0]?.toUpperCase() || '?'}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-bold text-black truncate">{r.title}</div>
+                          <div className="text-xs text-black/50 mt-1 flex items-center gap-2 flex-wrap font-medium">
+                            <span>{r.client?.name || 'Unknown'}</span>
+                            <span>·</span>
+                            <span className="capitalize">{r.category}</span>
+                            <span>·</span>
                             <Clock className="w-3 h-3"/> {new Date(r.createdAt).toLocaleDateString()}
                           </div>
                         </div>
-                        <Badge variant="outline" className={meta.color}>{meta.label}</Badge>
                       </div>
-                    )
-                  })}
-                </div>
-              </CardContent>
-            </Card>
-          </TabsContent>
-          <TabsContent value="breakdown" className="mt-4">
-            <Card>
-              <CardContent className="pt-6">
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                  {Object.entries(STATUS_META).map(([k, m]) => (
-                    <div key={k} className="text-center p-4 rounded-lg border border-slate-200">
-                      <div className="text-3xl font-bold">{stats.requestsByStatus[k] || 0}</div>
-                      <div className="text-xs text-slate-500 mt-1">{m.label}</div>
+                      <span className={"inline-flex items-center text-xs font-bold px-3 py-1.5 rounded-full border " + meta.color}>{meta.label}</span>
                     </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
+                  )
+                })}
+              </div>
+            </div>
+          </TabsContent>
+          <TabsContent value="breakdown" className="mt-5">
+            <div className="bg-white rounded-3xl border border-black/5 p-6">
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                {Object.entries(STATUS_META).map(([k, m]) => (
+                  <div key={k} className="text-center p-5 rounded-2xl border border-black/5 bg-neutral-50">
+                    <div className="text-4xl font-extrabold text-black">{stats.requestsByStatus[k] || 0}</div>
+                    <div className="text-xs font-bold tracking-wider text-black/50 uppercase mt-2">{m.label}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
           </TabsContent>
         </Tabs>
       </div>
