@@ -242,6 +242,85 @@ export async function POST(req, { params }) {
       return json({ user: sanitizeUser(updated) })
     }
 
+    if (path === 'ai/expand-request') {
+      const user = await getUserFromAuth(req, db)
+      if (!user) return json({ error: 'Unauthorized' }, 401)
+      const { title, description, category } = body
+      if (!title || !description) return json({ error: 'Provide a title and a short brief' }, 400)
+
+      const systemPrompt = `You are an expert project scoping assistant for a design + development + marketing subscription agency called DesignGit.
+You expand short client briefs into clear, actionable scope. Be concise, realistic, and useful.
+Always reply with ONLY a JSON object matching this exact TypeScript type, no other text, no markdown fences:
+{
+  "summary": string,
+  "scope": string[],
+  "deliverables": string[],
+  "requiredAssets": string[],
+  "estimatedDays": number,
+  "suggestedTitle": string
+}
+Rules:
+- 4 to 8 items in scope, deliverables and requiredAssets.
+- Each bullet should be 5 to 14 words, concrete, action-oriented, no fluff.
+- estimatedDays is an integer between 1 and 14.
+- suggestedTitle is a punchy 4-8 word task title.
+- summary is 1-2 sentences describing what we'll do.
+`
+
+      const userPrompt = `Category: ${category || 'general'}
+Title: ${title}
+Brief:
+${description}
+
+Expand this brief into a structured scope.`
+
+      try {
+        const llmRes = await fetch(`${process.env.EMERGENT_LLM_BASE_URL}/chat/completions`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${process.env.EMERGENT_LLM_KEY}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            model: 'claude-sonnet-4-5',
+            messages: [
+              { role: 'system', content: systemPrompt },
+              { role: 'user', content: userPrompt },
+            ],
+            max_tokens: 1200,
+            temperature: 0.4,
+          }),
+        })
+        if (!llmRes.ok) {
+          const txt = await llmRes.text()
+          console.error('LLM error', llmRes.status, txt)
+          return json({ error: 'AI service error: ' + llmRes.status }, 500)
+        }
+        const llmData = await llmRes.json()
+        let content = llmData.choices?.[0]?.message?.content || ''
+        content = content.trim().replace(/^```(?:json)?/i, '').replace(/```$/, '').trim()
+        let parsed
+        try {
+          parsed = JSON.parse(content)
+        } catch (e) {
+          const match = content.match(/\{[\s\S]*\}/)
+          if (match) parsed = JSON.parse(match[0])
+          else return json({ error: 'AI returned invalid JSON', raw: content }, 500)
+        }
+        return json({
+          summary: parsed.summary || '',
+          scope: Array.isArray(parsed.scope) ? parsed.scope : [],
+          deliverables: Array.isArray(parsed.deliverables) ? parsed.deliverables : [],
+          requiredAssets: Array.isArray(parsed.requiredAssets) ? parsed.requiredAssets : [],
+          estimatedDays: Number(parsed.estimatedDays) || 3,
+          suggestedTitle: parsed.suggestedTitle || title,
+        })
+      } catch (e) {
+        console.error('AI expand failed', e)
+        return json({ error: 'AI service unreachable: ' + e.message }, 500)
+      }
+    }
+
     if (path === 'requests') {
       const user = await getUserFromAuth(req, db)
       if (!user) return json({ error: 'Unauthorized' }, 401)

@@ -792,6 +792,44 @@ function NewRequestDialog({ open, onClose, onCreated }) {
   const [description, setDescription] = useState('')
   const [priority, setPriority] = useState('normal')
   const [loading, setLoading] = useState(false)
+  const [aiLoading, setAiLoading] = useState(false)
+  const [aiResult, setAiResult] = useState(null)
+
+  const expandWithAI = async () => {
+    if (!title || !description) { toast.error('Add a title and a short brief first'); return }
+    setAiLoading(true)
+    setAiResult(null)
+    try {
+      const data = await api('ai/expand-request', { method: 'POST', body: JSON.stringify({ title, description, category }) })
+      setAiResult(data)
+      toast.success('AI expanded your brief ✨')
+    } catch (e) { toast.error(e.message) } finally { setAiLoading(false) }
+  }
+
+  const applyAI = () => {
+    if (!aiResult) return
+    if (aiResult.suggestedTitle) setTitle(aiResult.suggestedTitle)
+    const enhanced = [
+      aiResult.summary,
+      '',
+      'SCOPE:',
+      ...aiResult.scope.map(s => '• ' + s),
+      '',
+      'DELIVERABLES:',
+      ...aiResult.deliverables.map(s => '• ' + s),
+      '',
+      'REQUIRED ASSETS:',
+      ...aiResult.requiredAssets.map(s => '• ' + s),
+      '',
+      `Estimated effort: ${aiResult.estimatedDays} day${aiResult.estimatedDays > 1 ? 's' : ''}`,
+    ].join('\n')
+    setDescription(enhanced)
+    toast.success('Applied to your request')
+  }
+
+  const reset = () => {
+    setTitle(''); setDescription(''); setCategory('design'); setPriority('normal'); setAiResult(null)
+  }
 
   const submit = async () => {
     if (!title || !description) { toast.error('Fill all fields'); return }
@@ -799,37 +837,37 @@ function NewRequestDialog({ open, onClose, onCreated }) {
     try {
       await api('requests', { method: 'POST', body: JSON.stringify({ title, category, description, priority }) })
       toast.success('Request submitted! Added to queue.')
-      setTitle(''); setDescription(''); setCategory('design'); setPriority('normal')
+      reset()
       onCreated()
     } catch (e) { toast.error(e.message) } finally { setLoading(false) }
   }
 
   return (
-    <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-lg">
+    <Dialog open={open} onOpenChange={(o) => { if (!o) reset(); onClose() }}>
+      <DialogContent className="max-w-2xl max-h-[92vh] overflow-y-auto rounded-3xl">
         <DialogHeader>
-          <DialogTitle>New request</DialogTitle>
-          <DialogDescription>Submit a request — we'll add it to your queue.</DialogDescription>
+          <DialogTitle className="text-2xl font-extrabold tracking-tight">New request</DialogTitle>
+          <DialogDescription>Add a short brief — let AI expand it into proper scope.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
-          <div className="space-y-2">
-            <Label>Title</Label>
-            <Input value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Design Shopify product page" />
+          <div className="space-y-1.5">
+            <Label className="font-medium">Title</Label>
+            <Input value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Design Shopify product page" className="rounded-xl h-11 border-black/10 focus-visible:ring-yellow-300" />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-2">
-              <Label>Category</Label>
+            <div className="space-y-1.5">
+              <Label className="font-medium">Category</Label>
               <Select value={category} onValueChange={setCategory}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger className="rounded-xl h-11 border-black/10"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {CATEGORIES.map(c => <SelectItem key={c.id} value={c.id}>{c.label}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
-              <Label>Priority</Label>
+            <div className="space-y-1.5">
+              <Label className="font-medium">Priority</Label>
               <Select value={priority} onValueChange={setPriority}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger className="rounded-xl h-11 border-black/10"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="normal">Normal</SelectItem>
                   <SelectItem value="high">High</SelectItem>
@@ -837,10 +875,68 @@ function NewRequestDialog({ open, onClose, onCreated }) {
               </Select>
             </div>
           </div>
-          <div className="space-y-2">
-            <Label>Description</Label>
-            <Textarea rows={5} value={description} onChange={e => setDescription(e.target.value)} placeholder="Describe what you need. Add reference links, brand guidelines, deadlines…" />
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label className="font-medium">Description / brief</Label>
+              <button
+                type="button"
+                onClick={expandWithAI}
+                disabled={aiLoading || !title || !description}
+                className="group inline-flex items-center gap-2 bg-yellow-300 hover:bg-yellow-200 text-black rounded-full pl-3 pr-4 py-1.5 text-xs font-bold transition disabled:opacity-50"
+              >
+                {aiLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin"/> : <Sparkles className="w-3.5 h-3.5"/>}
+                {aiLoading ? 'Thinking…' : 'Expand with AI'}
+              </button>
+            </div>
+            <Textarea rows={5} value={description} onChange={e => setDescription(e.target.value)} placeholder="Type a short brief, e.g. 'Need a landing page for my organic honey brand. Should feel warm, premium, and convert visitors into buyers.'" className="rounded-xl border-black/10 focus-visible:ring-yellow-300" />
+            <p className="text-xs text-black/50">Tip: write 1-2 sentences, then click <strong>Expand with AI</strong> to auto-generate full scope ✨</p>
           </div>
+
+          {aiResult && (
+            <div className="rounded-2xl border border-yellow-300 bg-yellow-50 p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-full bg-black flex items-center justify-center"><Sparkles className="w-4 h-4 text-yellow-300"/></div>
+                  <div>
+                    <div className="font-bold text-black text-sm">AI-expanded brief</div>
+                    <div className="text-xs text-black/60">Claude Sonnet 4.5 · ~{aiResult.estimatedDays} day{aiResult.estimatedDays > 1 ? 's' : ''}</div>
+                  </div>
+                </div>
+                <button type="button" onClick={applyAI} className="inline-flex items-center gap-1.5 bg-black hover:bg-neutral-800 text-white rounded-full px-4 py-2 text-xs font-bold transition">
+                  Use this <ArrowRight className="w-3.5 h-3.5"/>
+                </button>
+              </div>
+
+              <div>
+                <div className="text-xs font-bold tracking-wider text-black/50 uppercase mb-1">Suggested title</div>
+                <div className="text-sm font-semibold text-black">{aiResult.suggestedTitle}</div>
+              </div>
+              <div>
+                <div className="text-xs font-bold tracking-wider text-black/50 uppercase mb-1">Summary</div>
+                <p className="text-sm text-black/80">{aiResult.summary}</p>
+              </div>
+              <div className="grid md:grid-cols-3 gap-3">
+                <div>
+                  <div className="text-xs font-bold tracking-wider text-black/50 uppercase mb-1">Scope</div>
+                  <ul className="text-xs space-y-1">
+                    {aiResult.scope.map((s, i) => <li key={i} className="flex gap-1"><CheckCircle2 className="w-3 h-3 text-black mt-0.5 shrink-0"/><span>{s}</span></li>)}
+                  </ul>
+                </div>
+                <div>
+                  <div className="text-xs font-bold tracking-wider text-black/50 uppercase mb-1">Deliverables</div>
+                  <ul className="text-xs space-y-1">
+                    {aiResult.deliverables.map((s, i) => <li key={i} className="flex gap-1"><FileCheck2 className="w-3 h-3 text-black mt-0.5 shrink-0"/><span>{s}</span></li>)}
+                  </ul>
+                </div>
+                <div>
+                  <div className="text-xs font-bold tracking-wider text-black/50 uppercase mb-1">Required assets</div>
+                  <ul className="text-xs space-y-1">
+                    {aiResult.requiredAssets.map((s, i) => <li key={i} className="flex gap-1"><Layers className="w-3 h-3 text-black mt-0.5 shrink-0"/><span>{s}</span></li>)}
+                  </ul>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} className="rounded-full">Cancel</Button>
