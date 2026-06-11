@@ -113,14 +113,24 @@ async function notifyAllAdmins(db, payload) {
 async function sendEmail({ to, subject, html }) {
   if (!process.env.RESEND_API_KEY) return
   const from = process.env.RESEND_FROM || 'DesignGit <onboarding@resend.dev>'
-  await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({ from, to, subject, html }),
-  })
+  try {
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ from, to, subject, html }),
+    })
+    const txt = await res.text()
+    if (!res.ok) {
+      console.error('[email] send FAILED to=', to, 'status=', res.status, 'body=', txt)
+    } else {
+      console.log('[email] sent to=', to, 'subject=', subject, 'res=', txt.slice(0, 120))
+    }
+  } catch (e) {
+    console.error('[email] exception to=', to, e.message)
+  }
 }
 
 export async function GET(req, { params }) {
