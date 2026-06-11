@@ -11,8 +11,9 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { toast } from 'sonner'
-import { Sparkles, Zap, Crown, CheckCircle2, Layers, Code2, TrendingUp, Palette, Pause, Play, LogOut, Plus, MessageSquare, FileCheck2, RotateCcw, Inbox, Loader2, Send, ArrowRight, Star, Clock, Users, Smile, Lock, Maximize2, Fingerprint, ChevronDown, Phone } from 'lucide-react'
+import { Sparkles, Zap, Crown, CheckCircle2, Layers, Code2, TrendingUp, Palette, Pause, Play, LogOut, Plus, MessageSquare, FileCheck2, RotateCcw, Inbox, Loader2, Send, ArrowRight, Star, Clock, Users, Smile, Lock, Maximize2, Fingerprint, ChevronDown, Phone, Bell, Paperclip, X, FileText, Image as ImageIcon, Download } from 'lucide-react'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 
 const PLANS = [
   {
@@ -596,7 +597,7 @@ function ClientDashboard({ user, setUser, onLogout }) {
   if (!user.plan || user.status === 'cancelled') {
     return (
       <div className="min-h-screen" style={{ backgroundColor: '#FBE9DB' }}>
-        <DashHeader user={user} onLogout={onLogout} />
+        <DashHeader user={user} onLogout={onLogout} onOpenRequest={() => {}} />
         <div className="container mx-auto px-6 py-12">
           <div className="max-w-3xl mx-auto text-center mb-12">
             <div className="text-sm tracking-widest font-bold text-black/50 mb-3">CHOOSE A PLAN</div>
@@ -656,7 +657,10 @@ function ClientDashboard({ user, setUser, onLogout }) {
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: '#FBE9DB' }}>
-      <DashHeader user={user} onLogout={onLogout} />
+      <DashHeader user={user} onLogout={onLogout} onOpenRequest={(rid) => {
+        const r = requests.find(x => x._id === rid)
+        if (r) setDetailReq(r)
+      }} />
       <div className="container mx-auto px-6 py-8">
         {/* Overview cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
@@ -768,7 +772,100 @@ function ClientDashboard({ user, setUser, onLogout }) {
   )
 }
 
-function DashHeader({ user, onLogout }) {
+function NotificationBell({ user, onOpenRequest }) {
+  const [items, setItems] = useState([])
+  const [unread, setUnread] = useState(0)
+  const [open, setOpen] = useState(false)
+
+  const load = async () => {
+    try {
+      const data = await api('notifications')
+      setItems(data.notifications || [])
+      setUnread(data.unread || 0)
+    } catch (e) { /* ignore polling errors */ }
+  }
+
+  useEffect(() => {
+    load()
+    const id = setInterval(load, 12000)
+    return () => clearInterval(id)
+  }, [])
+
+  const markRead = async (n) => {
+    if (!n.read) {
+      await api(`notifications/${n._id}/read`, { method: 'POST' }).catch(() => {})
+      setItems(prev => prev.map(x => x._id === n._id ? { ...x, read: true } : x))
+      setUnread(u => Math.max(0, u - 1))
+    }
+    if (n.requestId && onOpenRequest) {
+      onOpenRequest(n.requestId)
+      setOpen(false)
+    }
+  }
+
+  const markAllRead = async () => {
+    await api('notifications/read-all', { method: 'POST' }).catch(() => {})
+    setItems(prev => prev.map(x => ({ ...x, read: true })))
+    setUnread(0)
+  }
+
+  const fmtTime = (iso) => {
+    const d = new Date(iso)
+    const diff = (Date.now() - d.getTime()) / 1000
+    if (diff < 60) return 'just now'
+    if (diff < 3600) return Math.floor(diff / 60) + 'm ago'
+    if (diff < 86400) return Math.floor(diff / 3600) + 'h ago'
+    return Math.floor(diff / 86400) + 'd ago'
+  }
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button className="relative inline-flex items-center justify-center w-9 h-9 rounded-full bg-white hover:bg-neutral-100 border border-black/10 transition">
+          <Bell className="w-4 h-4 text-black"/>
+          {unread > 0 && (
+            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-yellow-300 text-black text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-white">
+              {unread > 9 ? '9+' : unread}
+            </span>
+          )}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-96 p-0 rounded-2xl border-black/5 shadow-xl">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-black/5">
+          <div className="font-extrabold text-black">Notifications</div>
+          {unread > 0 && (
+            <button onClick={markAllRead} className="text-xs font-bold text-black/60 hover:text-black">Mark all read</button>
+          )}
+        </div>
+        <div className="max-h-96 overflow-y-auto divide-y divide-black/5">
+          {items.length === 0 && (
+            <div className="p-8 text-center text-black/40 text-sm">
+              <Bell className="w-8 h-8 mx-auto mb-2 opacity-30"/>
+              No notifications yet
+            </div>
+          )}
+          {items.map(n => (
+            <button
+              key={n._id}
+              onClick={() => markRead(n)}
+              className={"w-full text-left p-4 hover:bg-neutral-50 transition flex gap-3 " + (n.read ? '' : 'bg-yellow-50/60')}
+            >
+              {!n.read && <span className="w-2 h-2 rounded-full bg-yellow-400 shrink-0 mt-1.5"/>}
+              {n.read && <span className="w-2 h-2 shrink-0 mt-1.5"/>}
+              <div className="flex-1 min-w-0">
+                <div className="font-bold text-sm text-black">{n.title}</div>
+                <div className="text-xs text-black/60 mt-0.5 line-clamp-2">{n.message}</div>
+                <div className="text-[10px] text-black/40 mt-1 font-medium uppercase tracking-wider">{fmtTime(n.createdAt)}</div>
+              </div>
+            </button>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function DashHeader({ user, onLogout, onOpenRequest }) {
   return (
     <header className="border-b border-black/5" style={{ backgroundColor: 'rgba(251, 233, 219, 0.85)' }}>
       <div className="container mx-auto px-6 py-4 flex items-center justify-between backdrop-blur-md">
@@ -780,6 +877,7 @@ function DashHeader({ user, onLogout }) {
           {user.role === 'admin' && <span className="ml-2 inline-flex items-center text-xs font-bold bg-yellow-300 text-black px-2.5 py-1 rounded-full">ADMIN</span>}
         </div>
         <div className="flex items-center gap-3">
+          <NotificationBell user={user} onOpenRequest={onOpenRequest} />
           <div className="text-right hidden sm:block">
             <div className="text-sm font-bold text-black">{user.name}</div>
             <div className="text-xs text-black/50">{user.email}</div>
@@ -811,12 +909,20 @@ function RequestCard({ req, onClick }) {
           <CatIcon className="w-3 h-3"/>
           <span className="capitalize">{req.category}</span>
         </div>
-        {req.comments?.length > 0 && (
-          <div className="flex items-center gap-1 text-black/50 font-medium">
-            <MessageSquare className="w-3 h-3"/>
-            <span>{req.comments.length}</span>
-          </div>
-        )}
+        <div className="flex items-center gap-2">
+          {req.attachments?.length > 0 && (
+            <div className="flex items-center gap-1 text-black/50 font-medium">
+              <Paperclip className="w-3 h-3"/>
+              <span>{req.attachments.length}</span>
+            </div>
+          )}
+          {req.comments?.length > 0 && (
+            <div className="flex items-center gap-1 text-black/50 font-medium">
+              <MessageSquare className="w-3 h-3"/>
+              <span>{req.comments.length}</span>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   )
@@ -830,6 +936,33 @@ function NewRequestDialog({ open, onClose, onCreated }) {
   const [loading, setLoading] = useState(false)
   const [aiLoading, setAiLoading] = useState(false)
   const [aiResult, setAiResult] = useState(null)
+  const [attachments, setAttachments] = useState([])
+
+  const onFiles = async (e) => {
+    const files = Array.from(e.target.files || [])
+    e.target.value = ''
+    if (!files.length) return
+    if (attachments.length + files.length > 5) {
+      toast.error('Max 5 files per request')
+      return
+    }
+    const out = []
+    for (const f of files) {
+      if (f.size > 5 * 1024 * 1024) {
+        toast.error(`${f.name} is too large (max 5MB)`)
+        continue
+      }
+      const data = await new Promise((resolve, reject) => {
+        const r = new FileReader()
+        r.onload = () => resolve(r.result)
+        r.onerror = reject
+        r.readAsDataURL(f)
+      })
+      out.push({ id: Math.random().toString(36).slice(2), name: f.name, type: f.type, size: f.size, data })
+    }
+    setAttachments(prev => [...prev, ...out])
+  }
+  const removeFile = (id) => setAttachments(prev => prev.filter(a => a.id !== id))
 
   const expandWithAI = async () => {
     if (!title || !description) { toast.error('Add a title and a short brief first'); return }
@@ -864,14 +997,14 @@ function NewRequestDialog({ open, onClose, onCreated }) {
   }
 
   const reset = () => {
-    setTitle(''); setDescription(''); setCategory('design'); setPriority('normal'); setAiResult(null)
+    setTitle(''); setDescription(''); setCategory('design'); setPriority('normal'); setAiResult(null); setAttachments([])
   }
 
   const submit = async () => {
     if (!title || !description) { toast.error('Fill all fields'); return }
     setLoading(true)
     try {
-      await api('requests', { method: 'POST', body: JSON.stringify({ title, category, description, priority }) })
+      await api('requests', { method: 'POST', body: JSON.stringify({ title, category, description, priority, attachments }) })
       toast.success('Request submitted! Added to queue.')
       reset()
       onCreated()
@@ -926,6 +1059,43 @@ function NewRequestDialog({ open, onClose, onCreated }) {
             </div>
             <Textarea rows={5} value={description} onChange={e => setDescription(e.target.value)} placeholder="Type a short brief, e.g. 'Need a landing page for my organic honey brand. Should feel warm, premium, and convert visitors into buyers.'" className="rounded-xl border-black/10 focus-visible:ring-yellow-300" />
             <p className="text-xs text-black/50">Tip: write 1-2 sentences, then click <strong>Expand with AI</strong> to auto-generate full scope ✨</p>
+          </div>
+
+          {/* Attachments */}
+          <div className="space-y-2">
+            <Label className="font-medium">Attachments <span className="text-xs font-normal text-black/50">(optional · max 5 files, 5MB each)</span></Label>
+            <label className="cursor-pointer flex items-center gap-3 rounded-xl border-2 border-dashed border-black/15 hover:border-black/40 hover:bg-yellow-50 p-4 transition">
+              <div className="w-10 h-10 rounded-full bg-yellow-300 flex items-center justify-center shrink-0">
+                <Paperclip className="w-4 h-4 text-black"/>
+              </div>
+              <div className="flex-1 min-w-0">
+                <div className="font-bold text-sm text-black">Click to upload reference files</div>
+                <div className="text-xs text-black/50">PNG, JPG, PDF, DOCX, ZIP, AI, PSD — anything goes</div>
+              </div>
+              <input type="file" multiple onChange={onFiles} className="hidden" accept="image/*,.pdf,.doc,.docx,.ai,.psd,.zip,.fig"/>
+            </label>
+            {attachments.length > 0 && (
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mt-2">
+                {attachments.map(a => (
+                  <div key={a.id} className="relative group rounded-xl border border-black/10 bg-white p-2 flex items-center gap-2">
+                    {a.type?.startsWith('image/') ? (
+                      <img src={a.data} alt={a.name} className="w-10 h-10 rounded-lg object-cover shrink-0"/>
+                    ) : (
+                      <div className="w-10 h-10 rounded-lg bg-neutral-100 flex items-center justify-center shrink-0">
+                        <FileText className="w-4 h-4 text-black/60"/>
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs font-semibold text-black truncate">{a.name}</div>
+                      <div className="text-[10px] text-black/50">{(a.size / 1024).toFixed(0)} KB</div>
+                    </div>
+                    <button type="button" onClick={() => removeFile(a.id)} className="w-6 h-6 rounded-full bg-black text-white flex items-center justify-center opacity-70 hover:opacity-100">
+                      <X className="w-3 h-3"/>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {aiResult && (
@@ -1071,6 +1241,30 @@ function RequestDetailDialog({ req, user, onClose, onChange }) {
             <p className="text-sm mt-1 whitespace-pre-wrap">{reqData.description}</p>
           </div>
 
+          {reqData.attachments?.length > 0 && (
+            <div>
+              <Label className="text-xs text-slate-500">Attachments ({reqData.attachments.length})</Label>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-2 mt-2">
+                {reqData.attachments.map(a => (
+                  <a key={a.id} href={a.data} download={a.name} target="_blank" rel="noreferrer" className="group rounded-xl border border-black/10 bg-white hover:border-black/30 hover:shadow-md p-2 flex items-center gap-2 transition">
+                    {a.type?.startsWith('image/') ? (
+                      <img src={a.data} alt={a.name} className="w-12 h-12 rounded-lg object-cover shrink-0"/>
+                    ) : (
+                      <div className="w-12 h-12 rounded-lg bg-yellow-100 flex items-center justify-center shrink-0">
+                        <FileText className="w-5 h-5 text-black/70"/>
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <div className="text-xs font-semibold text-black truncate">{a.name}</div>
+                      <div className="text-[10px] text-black/50">{(a.size / 1024).toFixed(0)} KB</div>
+                    </div>
+                    <Download className="w-4 h-4 text-black/40 group-hover:text-black shrink-0"/>
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+
           {reqData.deliverables?.length > 0 && (
             <div>
               <Label className="text-xs text-slate-500">Deliverables</Label>
@@ -1163,7 +1357,10 @@ function AdminDashboard({ user, onLogout }) {
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: '#FBE9DB' }}>
-      <DashHeader user={user} onLogout={onLogout} />
+      <DashHeader user={user} onLogout={onLogout} onOpenRequest={(rid) => {
+        const r = allReqs.find(x => x._id === rid)
+        if (r) setDetailReq(r)
+      }} />
       <div className="container mx-auto px-6 py-8">
         <div className="mb-8">
           <div className="text-sm tracking-widest font-bold text-black/50 mb-2">CONTROL CENTER</div>

@@ -78,6 +78,51 @@ function sanitizeUser(u) {
   return rest
 }
 
+async function createNotification(db, { userId, type, title, message, requestId }) {
+  if (!userId) return
+  const notif = {
+    _id: uuidv4(),
+    userId,
+    type: type || 'info',
+    title: title || '',
+    message: message || '',
+    requestId: requestId || null,
+    read: false,
+    createdAt: new Date().toISOString(),
+  }
+  await db.collection('notifications').insertOne(notif)
+  // Fire-and-forget email (only if Resend configured)
+  try {
+    if (process.env.RESEND_API_KEY) {
+      const user = await db.collection('users').findOne({ _id: userId })
+      if (user?.email) {
+        sendEmail({ to: user.email, subject: title, html: `<div style="font-family:sans-serif"><h2>${title}</h2><p>${message}</p><p style="color:#666">— DesignGit</p></div>` }).catch(e => console.error('email error', e))
+      }
+    }
+  } catch (e) { console.error('notif email failed', e) }
+  return notif
+}
+
+async function notifyAllAdmins(db, payload) {
+  const admins = await db.collection('users').find({ role: 'admin' }).toArray()
+  for (const a of admins) {
+    await createNotification(db, { ...payload, userId: a._id })
+  }
+}
+
+async function sendEmail({ to, subject, html }) {
+  if (!process.env.RESEND_API_KEY) return
+  const from = process.env.RESEND_FROM || 'DesignGit <onboarding@resend.dev>'
+  await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ from, to, subject, html }),
+  })
+}
+
 export async function GET(req, { params }) {
   try {
     const db = await getDb()
@@ -206,6 +251,18 @@ export async function GET(req, { params }) {
       const user = await getUserFromAuth(req, db)
       if (!user) return json({ error: 'Unauthorized' }, 401)
       return json({ user: sanitizeUser(user) })
+    }
+
+    if (path === 'notifications') {
+      const user = await getUserFromAuth(req, db)
+      if (!user) return json({ error: 'Unauthorized' }, 401)
+      const items = await db.collection('notifications')
+        .find({ userId: user._id })
+        .sort({ createdAt: -1 })
+        .limit(30)
+        .toArray()
+      const unread = await db.collection('notifications').countDocuments({ userId: user._id, read: false })
+      return json({ notifications: items, unread })
     }
 
     if (path === 'requests') {
@@ -438,6 +495,21 @@ Expand this brief into a structured scope.`
       }
     }
 
+    if (path === 'notifications/read-all') {
+      const user = await getUserFromAuth(req, db)
+      if (!user) return json({ error: 'Unauthorized' }, 401)
+      await db.collection('notifications').updateMany({ userId: user._id, read: false }, { $set: { read: true } })
+      return json({ ok: true })
+    }
+
+    if (path?.startsWith('notifications/') && path.endsWith('/read')) {
+      const user = await getUserFromAuth(req, db)
+      if (!user) return json({ error: 'Unauthorized' }, 401)
+      const notifId = path.split('/')[1]
+      await db.collection('notifications').updateOne({ _id: notifId, userId: user._id }, { $set: { read: true } })
+      return json({ ok: true })
+    }
+
     if (path === 'requests') {
       const user = await getUserFromAuth(req, db)
       if (!user) return json({ error: 'Unauthorized' }, 401)
@@ -445,6 +517,8 @@ Expand this brief into a structured scope.`
       if (user.status !== 'active') return json({ error: 'Subscription is not active' }, 400)
       const { title, category, description, priority, attachments } = body
       if (!title || !category || !description) return json({ error: 'Missing fields' }, 400)
+      // Validate attachments size: limit 5 files, 5MB each
+      const safeAttachments = Array.isArray(attachments) ? attachments.slice(0, 5).filter(a => a && a.data && (a.size || 0) <= 5 * 1024 * 1024) : []
       const reqDoc = {
         _id: uuidv4(),
         userId: user._id,
@@ -453,13 +527,19 @@ Expand this brief into a structured scope.`
         description,
         priority: priority || 'normal',
         status: 'queue',
-        attachments: attachments || [],
+        attachments: safeAttachments,
         comments: [],
         deliverables: [],
         createdAt: new Date().toISOString(),
       }
       await db.collection('requests').insertOne(reqDoc)
       await autoPromote(db, user._id)
+      await notifyAllAdmins(db, {
+        type: 'new_request',
+        title: `New request from ${user.name}`,
+        message: `"${title}" · ${category}`,
+        requestId: reqDoc._id,
+      })
       return json({ request: reqDoc })
     }
 
@@ -467,6 +547,8 @@ Expand this brief into a structured scope.`
       const user = await getUserFromAuth(req, db)
       if (!user) return json({ error: 'Unauthorized' }, 401)
       const reqId = path.split('/')[1]
+      const reqDoc = await db.collection('requests').findOne({ _id: reqId })
+      if (!reqDoc) return json({ error: 'Not found' }, 404)
       const { message } = body
       const comment = {
         id: uuidv4(),
@@ -480,6 +562,23 @@ Expand this brief into a structured scope.`
         { _id: reqId },
         { $push: { comments: comment } }
       )
+      // Notify the other party
+      if (user.role === 'admin') {
+        await createNotification(db, {
+          userId: reqDoc.userId,
+          type: 'comment',
+          title: 'New comment from the team',
+          message: `On "${reqDoc.title}": ${message.slice(0, 120)}`,
+          requestId: reqId,
+        })
+      } else {
+        await notifyAllAdmins(db, {
+          type: 'comment',
+          title: `Comment from ${user.name}`,
+          message: `On "${reqDoc.title}": ${message.slice(0, 120)}`,
+          requestId: reqId,
+        })
+      }
       return json({ comment })
     }
 
@@ -487,10 +586,19 @@ Expand this brief into a structured scope.`
       const user = await getUserFromAuth(req, db)
       if (!user) return json({ error: 'Unauthorized' }, 401)
       const reqId = path.split('/')[1]
+      const reqDoc = await db.collection('requests').findOne({ _id: reqId })
       await db.collection('requests').updateOne(
         { _id: reqId, userId: user._id },
         { $set: { status: 'in_progress', revisionRequestedAt: new Date().toISOString() } }
       )
+      if (reqDoc) {
+        await notifyAllAdmins(db, {
+          type: 'revision',
+          title: `Revision requested by ${user.name}`,
+          message: `On "${reqDoc.title}"`,
+          requestId: reqId,
+        })
+      }
       return json({ ok: true })
     }
 
@@ -498,11 +606,20 @@ Expand this brief into a structured scope.`
       const user = await getUserFromAuth(req, db)
       if (!user) return json({ error: 'Unauthorized' }, 401)
       const reqId = path.split('/')[1]
+      const reqDoc = await db.collection('requests').findOne({ _id: reqId })
       await db.collection('requests').updateOne(
         { _id: reqId, userId: user._id },
         { $set: { status: 'completed', completedAt: new Date().toISOString() } }
       )
       await autoPromote(db, user._id)
+      if (reqDoc) {
+        await notifyAllAdmins(db, {
+          type: 'approved',
+          title: `${user.name} approved a deliverable 🎉`,
+          message: `Marked "${reqDoc.title}" as complete`,
+          requestId: reqId,
+        })
+      }
       return json({ ok: true })
     }
 
@@ -520,6 +637,14 @@ Expand this brief into a structured scope.`
       if (status === 'in_progress' && !reqDoc.activatedAt) updateFields.activatedAt = new Date().toISOString()
       await db.collection('requests').updateOne({ _id: reqId }, { $set: updateFields })
       await autoPromote(db, reqDoc.userId)
+      const labels = { queue: 'moved back to queue', in_progress: 'started — work in progress', delivered: 'marked as delivered', completed: 'marked complete', under_review: 'under review' }
+      await createNotification(db, {
+        userId: reqDoc.userId,
+        type: 'status',
+        title: `Task ${labels[status] || status}`,
+        message: `"${reqDoc.title}"`,
+        requestId: reqId,
+      })
       return json({ ok: true })
     }
 
@@ -528,6 +653,7 @@ Expand this brief into a structured scope.`
       if (!user || user.role !== 'admin') return json({ error: 'Unauthorized' }, 401)
       const reqId = path.split('/')[2]
       const { files, note } = body
+      const reqDoc = await db.collection('requests').findOne({ _id: reqId })
       const deliverable = {
         id: uuidv4(),
         files: files || [],
@@ -538,6 +664,15 @@ Expand this brief into a structured scope.`
         { _id: reqId },
         { $set: { status: 'delivered', deliveredAt: new Date().toISOString() }, $push: { deliverables: deliverable } }
       )
+      if (reqDoc) {
+        await createNotification(db, {
+          userId: reqDoc.userId,
+          type: 'delivered',
+          title: `Your deliverable is ready! 🎨`,
+          message: `"${reqDoc.title}" has been delivered. Review and approve or request revisions.`,
+          requestId: reqId,
+        })
+      }
       return json({ ok: true })
     }
 
