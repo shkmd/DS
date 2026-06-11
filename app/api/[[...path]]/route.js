@@ -85,6 +85,123 @@ export async function GET(req, { params }) {
 
     if (path === 'health') return json({ ok: true })
 
+    if (path === 'auth/google/login') {
+      const state = uuidv4().replace(/-/g, '')
+      const redirectUri = `${process.env.NEXT_PUBLIC_BASE_URL}/api/auth/google/callback`
+      const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth')
+      authUrl.searchParams.set('client_id', process.env.GOOGLE_CLIENT_ID)
+      authUrl.searchParams.set('redirect_uri', redirectUri)
+      authUrl.searchParams.set('response_type', 'code')
+      authUrl.searchParams.set('scope', 'openid email profile')
+      authUrl.searchParams.set('state', state)
+      authUrl.searchParams.set('access_type', 'online')
+      authUrl.searchParams.set('include_granted_scopes', 'true')
+      authUrl.searchParams.set('prompt', 'select_account')
+      const headers = new Headers()
+      headers.set('Location', authUrl.toString())
+      headers.append('Set-Cookie', `dg_oauth_state=${state}; HttpOnly; Path=/; Max-Age=600; SameSite=Lax; Secure`)
+      return new Response(null, { status: 302, headers })
+    }
+
+    if (path === 'auth/google/callback') {
+      const url = new URL(req.url)
+      const code = url.searchParams.get('code')
+      const returnedState = url.searchParams.get('state')
+      const cookieHeader = req.headers.get('cookie') || ''
+      const cookieMatch = cookieHeader.match(/dg_oauth_state=([^;]+)/)
+      const storedState = cookieMatch ? cookieMatch[1] : null
+
+      const errRedirect = (msg) => {
+        const r = new URL(process.env.NEXT_PUBLIC_BASE_URL)
+        r.searchParams.set('oauth_error', msg)
+        return Response.redirect(r.toString(), 302)
+      }
+
+      if (!code) return errRedirect('missing_code')
+      if (!returnedState || !storedState || returnedState !== storedState) return errRedirect('invalid_state')
+
+      try {
+        const redirectUri = `${process.env.NEXT_PUBLIC_BASE_URL}/api/auth/google/callback`
+        const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            code,
+            client_id: process.env.GOOGLE_CLIENT_ID,
+            client_secret: process.env.GOOGLE_CLIENT_SECRET,
+            redirect_uri: redirectUri,
+            grant_type: 'authorization_code',
+          }),
+        })
+        if (!tokenRes.ok) {
+          const t = await tokenRes.text()
+          console.error('Google token exchange failed', tokenRes.status, t)
+          return errRedirect('token_exchange_failed')
+        }
+        const tokens = await tokenRes.json()
+        const accessToken = tokens.access_token
+        if (!accessToken) return errRedirect('no_access_token')
+
+        const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        })
+        if (!userInfoRes.ok) {
+          console.error('Userinfo failed', userInfoRes.status, await userInfoRes.text())
+          return errRedirect('userinfo_failed')
+        }
+        const gu = await userInfoRes.json()
+        const googleId = gu.sub
+        const email = (gu.email || '').toLowerCase()
+        const name = gu.name || gu.given_name || email.split('@')[0]
+        const avatar = gu.picture || null
+        if (!googleId || !email) return errRedirect('incomplete_profile')
+
+        // Find by googleId first, else by email
+        let user = await db.collection('users').findOne({ googleId })
+        if (!user) {
+          user = await db.collection('users').findOne({ email })
+          if (user) {
+            await db.collection('users').updateOne(
+              { _id: user._id },
+              { $set: { googleId, avatar, name: user.name || name } }
+            )
+            user = await db.collection('users').findOne({ _id: user._id })
+          } else {
+            const newUser = {
+              _id: uuidv4(),
+              email,
+              password: null,
+              name,
+              role: 'client',
+              plan: null,
+              status: 'active',
+              googleId,
+              avatar,
+              createdAt: new Date().toISOString(),
+            }
+            await db.collection('users').insertOne(newUser)
+            user = newUser
+          }
+        } else {
+          // refresh avatar/name on each login
+          await db.collection('users').updateOne(
+            { _id: user._id },
+            { $set: { avatar, name: user.name || name } }
+          )
+        }
+
+        const redirectBack = new URL(process.env.NEXT_PUBLIC_BASE_URL)
+        redirectBack.searchParams.set('token', user._id)
+        const headers = new Headers()
+        headers.set('Location', redirectBack.toString())
+        headers.append('Set-Cookie', 'dg_oauth_state=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax; Secure')
+        return new Response(null, { status: 302, headers })
+      } catch (e) {
+        console.error('OAuth callback error', e)
+        return errRedirect('callback_error')
+      }
+    }
+
     if (path === 'me') {
       const user = await getUserFromAuth(req, db)
       if (!user) return json({ error: 'Unauthorized' }, 401)
