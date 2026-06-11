@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useMemo } from 'react'
+import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -538,10 +539,10 @@ function AuthView({ mode, setMode, onAuth, onBack }) {
 }
 
 function ClientDashboard({ user, setUser, onLogout }) {
+  const router = useRouter()
   const [requests, setRequests] = useState([])
   const [loading, setLoading] = useState(true)
   const [newOpen, setNewOpen] = useState(false)
-  const [detailReq, setDetailReq] = useState(null)
 
   const refresh = async () => {
     try {
@@ -657,10 +658,7 @@ function ClientDashboard({ user, setUser, onLogout }) {
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: '#FBE9DB' }}>
-      <DashHeader user={user} onLogout={onLogout} onOpenRequest={(rid) => {
-        const r = requests.find(x => x._id === rid)
-        if (r) setDetailReq(r)
-      }} />
+      <DashHeader user={user} onLogout={onLogout} onOpenRequest={(rid) => router.push('/requests/' + rid)} />
       <div className="container mx-auto px-6 py-8">
         {/* Overview cards */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
@@ -756,7 +754,7 @@ function ClientDashboard({ user, setUser, onLogout }) {
                     <span className="text-xs font-bold bg-black text-white rounded-full px-2 py-0.5">{items.length}</span>
                   </div>
                   <div className="space-y-3">
-                    {items.map(r => <RequestCard key={r._id} req={r} onClick={() => setDetailReq(r)} />)}
+                    {items.map(r => <RequestCard key={r._id} req={r} onClick={() => router.push('/requests/' + r._id)} />)}
                     {items.length === 0 && <div className="text-center text-xs text-black/30 py-10 font-medium">No tasks</div>}
                   </div>
                 </div>
@@ -767,7 +765,6 @@ function ClientDashboard({ user, setUser, onLogout }) {
       </div>
 
       <NewRequestDialog open={newOpen} onClose={() => setNewOpen(false)} onCreated={() => { setNewOpen(false); refresh() }} />
-      {detailReq && <RequestDetailDialog req={detailReq} user={user} onClose={() => setDetailReq(null)} onChange={refresh} />}
     </div>
   )
 }
@@ -1331,10 +1328,10 @@ function RequestDetailDialog({ req, user, onClose, onChange }) {
 }
 
 function AdminDashboard({ user, onLogout }) {
+  const router = useRouter()
   const [stats, setStats] = useState(null)
   const [allReqs, setAllReqs] = useState([])
   const [loading, setLoading] = useState(true)
-  const [detailReq, setDetailReq] = useState(null)
 
   const refresh = async () => {
     try {
@@ -1357,10 +1354,7 @@ function AdminDashboard({ user, onLogout }) {
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: '#FBE9DB' }}>
-      <DashHeader user={user} onLogout={onLogout} onOpenRequest={(rid) => {
-        const r = allReqs.find(x => x._id === rid)
-        if (r) setDetailReq(r)
-      }} />
+      <DashHeader user={user} onLogout={onLogout} onOpenRequest={(rid) => router.push('/requests/' + rid)} />
       <div className="container mx-auto px-6 py-8">
         <div className="mb-8">
           <div className="text-sm tracking-widest font-bold text-black/50 mb-2">CONTROL CENTER</div>
@@ -1390,7 +1384,7 @@ function AdminDashboard({ user, onLogout }) {
                 {allReqs.map(r => {
                   const meta = STATUS_META[r.status] || STATUS_META.queue
                   return (
-                    <div key={r._id} onClick={() => setDetailReq(r)} className="p-5 hover:bg-neutral-50 cursor-pointer flex items-center justify-between gap-4 transition">
+                    <div key={r._id} onClick={() => router.push('/requests/' + r._id)} className="p-5 hover:bg-neutral-50 cursor-pointer flex items-center justify-between gap-4 transition">
                       <div className="flex-1 min-w-0 flex items-center gap-4">
                         <div className="w-10 h-10 rounded-full bg-black text-white flex items-center justify-center font-bold text-sm shrink-0">
                           {r.client?.name?.[0]?.toUpperCase() || '?'}
@@ -1427,7 +1421,6 @@ function AdminDashboard({ user, onLogout }) {
           </TabsContent>
         </Tabs>
       </div>
-      {detailReq && <RequestDetailDialog req={detailReq} user={user} onClose={() => setDetailReq(null)} onChange={refresh} />}
     </div>
   )
 }

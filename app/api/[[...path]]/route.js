@@ -286,6 +286,21 @@ export async function GET(req, { params }) {
       return json({ requests })
     }
 
+    if (path?.startsWith('requests/') && path.split('/').length === 2) {
+      const user = await getUserFromAuth(req, db)
+      if (!user) return json({ error: 'Unauthorized' }, 401)
+      const reqId = path.split('/')[1]
+      const reqDoc = await db.collection('requests').findOne({ _id: reqId })
+      if (!reqDoc) return json({ error: 'Not found' }, 404)
+      if (user.role !== 'admin' && reqDoc.userId !== user._id) return json({ error: 'Forbidden' }, 403)
+      let enriched = { ...reqDoc }
+      if (user.role === 'admin') {
+        const client = await db.collection('users').findOne({ _id: reqDoc.userId })
+        enriched.client = client ? sanitizeUser(client) : null
+      }
+      return json({ request: enriched })
+    }
+
     if (path === 'admin/requests') {
       const user = await getUserFromAuth(req, db)
       if (!user || user.role !== 'admin') return json({ error: 'Unauthorized' }, 401)
